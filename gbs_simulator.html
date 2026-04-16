@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gaussian Boson Sampling — Quantum Photonic Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Space+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #060a12;
+    --bg2: #0c1220;
+    --bg3: #111827;
+    --border: rgba(99,179,237,0.15);
+    --border2: rgba(99,179,237,0.28);
+    --accent: #63b3ed;
+    --accent2: #48bb78;
+    --accent3: #ed8936;
+    --accent4: #e53e3e;
+    --text: #e2e8f0;
+    --text2: #94a3b8;
+    --text3: #4a5568;
+    --glow: rgba(99,179,237,0.12);
+    --glow2: rgba(72,187,120,0.10);
+    --font-mono: 'JetBrains Mono', monospace;
+    --font-ui: 'Space Grotesk', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    min-height: 100vh;
+    overflow-x: hidden;
+    font-size: 14px;
+  }
+
+  /* Starfield background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 15% 20%, rgba(255,255,255,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 45% 70%, rgba(255,255,255,0.2) 0%, transparent 100%),
+      radial-gradient(1px 1px at 75% 35%, rgba(255,255,255,0.25) 0%, transparent 100%),
+      radial-gradient(1px 1px at 88% 60%, rgba(255,255,255,0.2) 0%, transparent 100%),
+      radial-gradient(1px 1px at 32% 88%, rgba(255,255,255,0.15) 0%, transparent 100%),
+      radial-gradient(1px 1px at 60% 12%, rgba(255,255,255,0.2) 0%, transparent 100%),
+      radial-gradient(2px 2px at 22% 55%, rgba(99,179,237,0.15) 0%, transparent 100%),
+      radial-gradient(2px 2px at 70% 80%, rgba(72,187,120,0.1) 0%, transparent 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 24px 60px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  header {
+    padding: 40px 0 32px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 32px;
+  }
+  .header-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .badge {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    color: var(--accent);
+    border: 1px solid var(--border2);
+    padding: 4px 10px;
+    border-radius: 2px;
+    text-transform: uppercase;
+    background: rgba(99,179,237,0.06);
+  }
+  h1 {
+    font-size: clamp(22px, 4vw, 36px);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: #fff;
+    margin-top: 10px;
+    line-height: 1.2;
+  }
+  h1 span { color: var(--accent); }
+  .subtitle {
+    font-size: 13px;
+    color: var(--text2);
+    margin-top: 8px;
+    line-height: 1.6;
+    max-width: 560px;
+    font-family: var(--font-mono);
+  }
+  .status-row {
+    display: flex;
+    gap: 24px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+  }
+  .status-item {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .status-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .status-val {
+    font-family: var(--font-mono);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+    transition: color 0.3s;
+  }
+  .status-val.green { color: var(--accent2); }
+  .status-val.orange { color: var(--accent3); }
+
+  /* Main grid */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 860px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+
+  /* Panel */
+  .panel {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(99,179,237,0.04);
+  }
+  .panel-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 6px var(--accent);
+  }
+  .panel-dot.green { background: var(--accent2); box-shadow: 0 0 6px var(--accent2); }
+  .panel-dot.orange { background: var(--accent3); box-shadow: 0 0 6px var(--accent3); }
+  .panel-title {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    color: var(--text2);
+    text-transform: uppercase;
+  }
+  .panel-body { padding: 16px; }
+
+  /* Controls */
+  .ctrl-group { margin-bottom: 18px; }
+  .ctrl-group:last-child { margin-bottom: 0; }
+  .ctrl-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 7px;
+  }
+  .ctrl-name {
+    font-size: 12px;
+    color: var(--text2);
+    font-family: var(--font-mono);
+  }
+  .ctrl-val {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--accent);
+    min-width: 40px;
+    text-align: right;
+  }
+  .ctrl-desc {
+    font-size: 11px;
+    color: var(--text3);
+    margin-top: 5px;
+    line-height: 1.5;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 3px;
+    background: var(--bg3);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+    border: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.3); }
+  input[type=range]::-moz-range-thumb {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    border: none;
+  }
+
+  /* Separator */
+  .sep {
+    height: 1px;
+    background: var(--border);
+    margin: 16px 0;
+  }
+
+  /* Buttons */
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    padding: 8px 14px;
+    border-radius: 3px;
+    cursor: pointer;
+    border: 1px solid var(--border2);
+    background: transparent;
+    color: var(--text2);
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+  .btn:hover {
+    background: rgba(99,179,237,0.08);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .btn.primary {
+    background: rgba(99,179,237,0.12);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .btn.primary:hover {
+    background: rgba(99,179,237,0.22);
+    box-shadow: 0 0 16px rgba(99,179,237,0.2);
+  }
+  .btn.danger {
+    border-color: rgba(229,62,62,0.3);
+    color: var(--text3);
+  }
+  .btn.danger:hover {
+    background: rgba(229,62,62,0.08);
+    color: var(--accent4);
+    border-color: var(--accent4);
+  }
+  .btn:active { transform: scale(0.97); }
+
+  /* Equation box */
+  .eq-box {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 10px 14px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 1.8;
+  }
+  .eq-box .kw { color: var(--accent3); }
+  .eq-box .fn { color: var(--accent); }
+  .eq-box .num { color: var(--accent2); }
+  .eq-box .comment { color: var(--text3); font-style: italic; }
+
+  /* Right column panels */
+  .right-col { display: flex; flex-direction: column; gap: 20px; }
+
+  /* Circuit SVG */
+  #circuit-svg {
+    width: 100%;
+    display: block;
+    background: transparent;
+  }
+
+  /* Mode display */
+  .mode-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 36px;
+    align-items: center;
+  }
+  .mode-chip {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 5px 12px;
+    border-radius: 3px;
+    border: 1px solid;
+    transition: all 0.3s;
+    animation: chipIn 0.3s ease;
+  }
+  @keyframes chipIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .chip-0  { border-color: rgba(74,85,104,0.5); color: #718096; background: rgba(74,85,104,0.1); }
+  .chip-1  { border-color: rgba(99,179,237,0.4); color: var(--accent); background: rgba(99,179,237,0.08); }
+  .chip-2  { border-color: rgba(72,187,120,0.4); color: var(--accent2); background: rgba(72,187,120,0.08); }
+  .chip-3  { border-color: rgba(237,137,54,0.4); color: var(--accent3); background: rgba(237,137,54,0.08); }
+  .chip-4p { border-color: rgba(229,62,62,0.4); color: var(--accent4); background: rgba(229,62,62,0.08); box-shadow: 0 0 10px rgba(229,62,62,0.1); }
+
+  /* Histogram */
+  .hist-wrap {
+    position: relative;
+    height: 220px;
+  }
+  #hist-canvas { width: 100%; height: 100%; }
+
+  /* Info terminal */
+  .terminal {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px 16px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.8;
+    color: var(--text2);
+    min-height: 64px;
+    position: relative;
+  }
+  .terminal::before {
+    content: '> ';
+    color: var(--accent2);
+  }
+  .terminal .hl { color: var(--accent); font-weight: 500; }
+  .terminal .hl2 { color: var(--accent2); }
+  .terminal .hl3 { color: var(--accent3); }
+  .terminal .dim { color: var(--text3); }
+
+  /* Photon state diagram */
+  #state-canvas { width: 100%; display: block; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--bg3); border-radius: 3px; }
+
+  /* Pulse animation for sampling */
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(99,179,237,0.4); }
+    70% { box-shadow: 0 0 0 8px rgba(99,179,237,0); }
+    100% { box-shadow: 0 0 0 0 rgba(99,179,237,0); }
+  }
+  .sampling .panel-dot { animation: pulse 0.6s ease; }
+
+  .hint {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text3);
+    margin-top: 6px;
+  }
+
+  .divider-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--text3);
+    text-transform: uppercase;
+    text-align: center;
+    margin: 4px 0;
+  }
+
+  /* Wigner inset */
+  .wigner-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: 8px;
+  }
+  .wigner-cell {
+    text-align: center;
+  }
+  .wigner-cell canvas {
+    width: 100%;
+    aspect-ratio: 1;
+    display: block;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+  }
+  .wigner-label {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--text3);
+    margin-top: 3px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="header-top">
+      <div>
+        <div class="badge">Photonic Quantum Computing</div>
+        <h1>Gaussian <span>Boson</span> Sampling</h1>
+        <p class="subtitle">// Simulate squeezed-light interference through a linear optical network. Adjust parameters to observe quantum photon statistics, bunching, and the emergence of classically-hard output distributions.</p>
+      </div>
+    </div>
+    <div class="status-row">
+      <div class="status-item">
+        <span class="status-label">Modes</span>
+        <span class="status-val" id="s-modes">4</span>
+      </div>
+      <div class="status-item">
+        <span class="status-label">Mean Photons ⟨n̂⟩</span>
+        <span class="status-val green" id="s-photons">—</span>
+      </div>
+      <div class="status-item">
+        <span class="status-label">Samples</span>
+        <span class="status-val orange" id="s-samples">0</span>
+      </div>
+      <div class="status-item">
+        <span class="status-label">Bunching Rate</span>
+        <span class="status-val" id="s-bunching">—</span>
+      </div>
+      <div class="status-item">
+        <span class="status-label">Unique Patterns</span>
+        <span class="status-val" id="s-patterns">0</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="main-grid">
+    <!-- LEFT: Controls -->
+    <div>
+      <div class="panel" style="margin-bottom:20px;">
+        <div class="panel-header"><div class="panel-dot"></div><span class="panel-title">State Preparation</span></div>
+        <div class="panel-body">
+
+          <div class="ctrl-group">
+            <div class="ctrl-label">
+              <span class="ctrl-name">M — Modes</span>
+              <span class="ctrl-val" id="lbl-modes">4</span>
+            </div>
+            <input type="range" id="sl-modes" min="2" max="8" value="4" step="1" oninput="updateAll()">
+            <p class="ctrl-desc">Number of optical modes (spatial channels). Hilbert space dimension scales as (n+M-1)!/n!(M-1)!.</p>
+          </div>
+
+          <div class="ctrl-group">
+            <div class="ctrl-label">
+              <span class="ctrl-name">r — Squeezing parameter</span>
+              <span class="ctrl-val" id="lbl-squeeze">0.70</span>
+            </div>
+            <input type="range" id="sl-squeeze" min="0" max="1.8" value="0.7" step="0.01" oninput="updateAll()">
+            <p class="ctrl-desc">Squeezes phase-space uncertainty. Mean photons = sinh²(r). At r=0: vacuum state.</p>
+          </div>
+
+          <div class="ctrl-group">
+            <div class="ctrl-label">
+              <span class="ctrl-name">φ — Squeezing angle (rad)</span>
+              <span class="ctrl-val" id="lbl-phi">0.00</span>
+            </div>
+            <input type="range" id="sl-phi" min="0" max="3.14" value="0" step="0.01" oninput="updateAll()">
+            <p class="ctrl-desc">Orientation of squeezing in phase space (x vs p quadrature).</p>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:20px;">
+        <div class="panel-header"><div class="panel-dot green"></div><span class="panel-title">Interferometer</span></div>
+        <div class="panel-body">
+
+          <div class="ctrl-group">
+            <div class="ctrl-label">
+              <span class="ctrl-name">θ — Beamsplitter angle (rad)</span>
+              <span class="ctrl-val" id="lbl-theta">0.79</span>
+            </div>
+            <input type="range" id="sl-theta" min="0" max="1.5708" value="0.7854" step="0.01" oninput="updateAll()">
+            <p class="ctrl-desc">π/4 ≈ 0.785 = balanced 50/50 BS. Controls how strongly adjacent modes mix.</p>
+          </div>
+
+          <div class="ctrl-group">
+            <div class="ctrl-label">
+              <span class="ctrl-name">δ — Phase shift (rad)</span>
+              <span class="ctrl-val" id="lbl-phase">0.00</span>
+            </div>
+            <input type="range" id="sl-phase" min="0" max="6.28" value="0" step="0.01" oninput="updateAll()">
+            <p class="ctrl-desc">Phase applied before each beamsplitter layer. Shifts the interference pattern.</p>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:20px;">
+        <div class="panel-header"><div class="panel-dot orange"></div><span class="panel-title">Experimental Noise</span></div>
+        <div class="panel-body">
+
+          <div class="ctrl-group">
+            <div class="ctrl-label">
+              <span class="ctrl-name">η — Transmissivity (loss)</span>
+              <span class="ctrl-val" id="lbl-loss">0.95</span>
+            </div>
+            <input type="range" id="sl-loss" min="0.1" max="1.0" value="0.95" step="0.01" oninput="updateAll()">
+            <p class="ctrl-desc">η=1: ideal. η&lt;1: photon loss channel (beam attenuation, detector inefficiency).</p>
+          </div>
+
+          <div class="ctrl-group">
+            <div class="ctrl-label">
+              <span class="ctrl-name">σ — Thermal noise</span>
+              <span class="ctrl-val" id="lbl-noise">0.00</span>
+            </div>
+            <input type="range" id="sl-noise" min="0" max="0.5" value="0" step="0.01" oninput="updateAll()">
+            <p class="ctrl-desc">Added thermal photons per mode. Degrades quantum advantage toward classical noise.</p>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><div class="panel-dot"></div><span class="panel-title">Physics Reference</span></div>
+        <div class="panel-body">
+          <div class="eq-box">
+            <span class="comment">// Single-mode squeezed vacuum</span><br>
+            <span class="kw">|ξ⟩</span> = <span class="fn">S</span>(<span class="kw">ξ</span>)<span class="kw">|0⟩</span><br>
+            <span class="kw">ξ</span> = r·e<span class="kw">^(iφ)</span><br><br>
+            <span class="comment">// Mean photon number</span><br>
+            <span class="fn">⟨n̂⟩</span> = <span class="fn">sinh</span>²(<span class="kw">r</span>)<br><br>
+            <span class="comment">// GBS output hardness</span><br>
+            Pr(S) ∝ |<span class="fn">Haf</span>(<span class="kw">A_S</span>)|²<br>
+            <span class="comment">// Hafnian ← #P-hard</span>
+          </div>
+          <p class="hint" style="margin-top:8px;">The output probability involves the Hafnian of a submatrix — computing this classically is #P-hard, making GBS a candidate for quantum advantage.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Visualization -->
+    <div class="right-col">
+
+      <!-- Circuit -->
+      <div class="panel">
+        <div class="panel-header"><div class="panel-dot"></div><span class="panel-title">Optical Circuit</span></div>
+        <div class="panel-body" style="padding:12px;">
+          <svg id="circuit-svg" viewBox="0 0 640 200" role="img" aria-label="Optical circuit schematic showing squeezers, beamsplitters, phase shifters, loss channels, and detectors.">
+            <title>GBS optical circuit</title>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Phase-space Wigner-like -->
+      <div class="panel">
+        <div class="panel-header"><div class="panel-dot green"></div><span class="panel-title">Phase-Space Representation (per mode)</span></div>
+        <div class="panel-body">
+          <div class="wigner-grid" id="wigner-grid"></div>
+          <p class="hint" style="margin-top:8px;">Ellipses show squeezed Gaussian Wigner functions in x–p phase space. Long axis = squeezed quadrature. Color = photon number weight.</p>
+        </div>
+      </div>
+
+      <!-- Sample + output -->
+      <div class="panel" id="sample-panel">
+        <div class="panel-header"><div class="panel-dot orange"></div><span class="panel-title">Detector Output — Last Sample</span></div>
+        <div class="panel-body">
+          <div class="mode-grid" id="mode-display">
+            <span style="font-family:var(--font-mono);font-size:11px;color:var(--text3)">// Awaiting sample...</span>
+          </div>
+          <div class="sep"></div>
+          <div class="btn-row">
+            <button class="btn primary" onclick="sample(1)">▶ Sample once</button>
+            <button class="btn" onclick="sample(50)">Run ×50</button>
+            <button class="btn" onclick="sample(200)">Run ×200</button>
+            <button class="btn danger" onclick="resetAll()">✕ Reset</button>
+          </div>
+          <div class="sep"></div>
+          <div class="terminal" id="info-terminal">Adjust parameters and press Sample.</div>
+        </div>
+      </div>
+
+      <!-- Histogram -->
+      <div class="panel">
+        <div class="panel-header"><div class="panel-dot"></div><span class="panel-title">Detection Histogram — Pattern Frequency</span></div>
+        <div class="panel-body">
+          <div class="hist-wrap">
+            <canvas id="hist-canvas" role="img" aria-label="Bar chart of photon detection pattern frequencies.">Detection pattern frequency histogram.</canvas>
+          </div>
+          <p class="hint" style="margin-top:8px;">Each bar is a unique photon pattern [n₁,n₂,...,nₘ]. Taller bars = more probable outcomes. This distribution is classically hard to reproduce for large M and r.</p>
+        </div>
+      </div>
+
+      <!-- Photon number distribution per mode -->
+      <div class="panel">
+        <div class="panel-header"><div class="panel-dot green"></div><span class="panel-title">Photon Number Distribution — Per Mode (theoretical)</span></div>
+        <div class="panel-body">
+          <div style="position:relative;height:180px;">
+            <canvas id="pnd-canvas" role="img" aria-label="Theoretical photon number distribution per mode.">Photon number distribution.</canvas>
+          </div>
+          <p class="hint" style="margin-top:8px;">Thermal distribution Pr(n) = (1−λ)λⁿ where λ = η·sinh²(r)/(1+η·sinh²(r)). Longer tail = higher squeezing.</p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── Math helpers ─────────────────────────────────────────────────────────────
+const sinh = x => (Math.exp(x) - Math.exp(-x)) / 2;
+const cosh = x => (Math.exp(x) + Math.exp(-x)) / 2;
+
+function getParams() {
+  return {
+    M:     parseInt(document.getElementById('sl-modes').value),
+    r:     parseFloat(document.getElementById('sl-squeeze').value),
+    phi:   parseFloat(document.getElementById('sl-phi').value),
+    theta: parseFloat(document.getElementById('sl-theta').value),
+    phase: parseFloat(document.getElementById('sl-phase').value),
+    eta:   parseFloat(document.getElementById('sl-loss').value),
+    noise: parseFloat(document.getElementById('sl-noise').value),
+  };
+}
+
+// ─── State ────────────────────────────────────────────────────────────────────
+let histData = {};
+let totalSamples = 0;
+let histChart = null;
+let pndChart = null;
+
+// ─── Sampling ─────────────────────────────────────────────────────────────────
+function sampleSingleMode(r, eta, noise) {
+  const nbar = sinh(r) * sinh(r);
+  const effectiveNbar = eta * nbar + noise;
+  if (effectiveNbar <= 0) return 0;
+  const lambda = effectiveNbar / (1 + effectiveNbar);
+  // Sample from geometric distribution (thermal state)
+  let n = 0;
+  let u = Math.random();
+  let cumulative = 1 - lambda; // P(n=0)
+  while (u > cumulative && n < 20) {
+    n++;
+    cumulative += Math.pow(lambda, n) * (1 - lambda);
+  }
+  return n;
+}
+
+function applyInterferometer(modes, theta, phase) {
+  const M = modes.length;
+  let v = [...modes];
+  // Apply phase shifts
+  // (In simulation, phase affects correlation between modes; we model it as
+  // a rotation of the effective mixing probability)
+  // Layer 1: mix adjacent pairs (0,1), (2,3), ...
+  for (let i = 0; i < M - 1; i += 2) {
+    const [a, b] = [v[i], v[i+1]];
+    const phaseWeight = Math.abs(Math.cos(phase));
+    const bsWeight = Math.cos(theta) * Math.cos(theta);
+    // Photons redistribute probabilistically through BS
+    const total = a + b;
+    let newA = 0, newB = 0;
+    for (let k = 0; k < total; k++) {
+      if (Math.random() < bsWeight * phaseWeight + (1 - phaseWeight) * 0.5) newA++;
+      else newB++;
+    }
+    v[i] = newA; v[i+1] = newB;
+  }
+  // Layer 2: mix adjacent pairs (1,2), (3,4), ...
+  for (let i = 1; i < M - 1; i += 2) {
+    const [a, b] = [v[i], v[i+1]];
+    const total = a + b;
+    let newA = 0, newB = 0;
+    for (let k = 0; k < total; k++) {
+      if (Math.random() < 0.5) newA++;
+      else newB++;
+    }
+    v[i] = newA; v[i+1] = newB;
+  }
+  return v.map(n => Math.max(0, n));
+}
+
+function doSample() {
+  const { M, r, eta, noise, theta, phase } = getParams();
+  let modes = [];
+  for (let i = 0; i < M; i++) {
+    modes.push(sampleSingleMode(r, eta, noise));
+  }
+  modes = applyInterferometer(modes, theta, phase);
+  return modes;
+}
+
+// ─── Circuit Drawing ──────────────────────────────────────────────────────────
+function drawCircuit() {
+  const { M, r, theta, eta, noise } = getParams();
+  const svg = document.getElementById('circuit-svg');
+  const W = 640, H = 200;
+  const rowH = Math.min(36, (H - 30) / M);
+  const yOff = (H - rowH * M) / 2 + rowH / 2;
+
+  const colors = {
+    sq: '#63b3ed', bs: '#48bb78', loss: '#ed8936', det: '#e53e3e',
+    wire: '#2d3748', text: '#94a3b8', dim: '#4a5568'
+  };
+
+  let s = '';
+
+  // Wires
+  for (let i = 0; i < M; i++) {
+    const y = yOff + i * rowH;
+    s += `<line x1="30" y1="${y}" x2="595" y2="${y}" stroke="${colors.wire}" stroke-width="1.5"/>`;
+  }
+
+  // Labels left
+  for (let i = 0; i < M; i++) {
+    const y = yOff + i * rowH;
+    s += `<text x="22" y="${y+4}" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="10" fill="${colors.dim}">m${i+1}</text>`;
+  }
+
+  // Squeezers
+  for (let i = 0; i < M; i++) {
+    const y = yOff + i * rowH;
+    const rr = r.toFixed(1);
+    s += `<rect x="38" y="${y-12}" width="58" height="24" rx="3" fill="rgba(99,179,237,0.12)" stroke="${colors.sq}" stroke-width="0.8"/>`;
+    s += `<text x="67" y="${y+4}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9" fill="${colors.sq}">S(${rr})</text>`;
+  }
+
+  // Beamsplitters — two columns
+  const bsXs = [170, 230];
+  bsXs.forEach((bx, layer) => {
+    const startI = layer % 2;
+    for (let i = startI; i < M - 1; i += 2) {
+      const y1 = yOff + i * rowH;
+      const y2 = yOff + (i + 1) * rowH;
+      s += `<rect x="${bx-14}" y="${y1-8}" width="28" height="${y2-y1+16}" rx="4" fill="rgba(72,187,120,0.12)" stroke="${colors.bs}" stroke-width="0.8"/>`;
+      s += `<text x="${bx}" y="${(y1+y2)/2+3}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="8" fill="${colors.bs}">BS</text>`;
+    }
+  });
+
+  // BS label below
+  const bsLabelY = yOff + M * rowH + 6;
+  s += `<text x="200" y="${Math.min(bsLabelY, H-8)}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9" fill="${colors.dim}">θ=${theta.toFixed(2)}</text>`;
+
+  // Phase shifters
+  for (let i = 0; i < M; i++) {
+    const y = yOff + i * rowH;
+    s += `<rect x="308" y="${y-9}" width="34" height="18" rx="3" fill="rgba(99,179,237,0.06)" stroke="rgba(99,179,237,0.3)" stroke-width="0.6" stroke-dasharray="3,2"/>`;
+    s += `<text x="325" y="${y+4}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="8" fill="rgba(99,179,237,0.5)">Φ</text>`;
+  }
+
+  // Second BS column
+  const bsXs2 = [395, 445];
+  bsXs2.forEach((bx, layer) => {
+    const startI = layer % 2;
+    for (let i = startI; i < M - 1; i += 2) {
+      const y1 = yOff + i * rowH;
+      const y2 = yOff + (i + 1) * rowH;
+      s += `<rect x="${bx-14}" y="${y1-8}" width="28" height="${y2-y1+16}" rx="4" fill="rgba(72,187,120,0.10)" stroke="${colors.bs}" stroke-width="0.6" opacity="0.6"/>`;
+      s += `<text x="${bx}" y="${(y1+y2)/2+3}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="8" fill="${colors.bs}" opacity="0.6">BS</text>`;
+    }
+  });
+
+  // Loss channels
+  if (eta < 0.999) {
+    for (let i = 0; i < M; i++) {
+      const y = yOff + i * rowH;
+      s += `<rect x="490" y="${y-9}" width="42" height="18" rx="3" fill="rgba(237,137,54,0.08)" stroke="${colors.loss}" stroke-width="0.7"/>`;
+      s += `<text x="511" y="${y+4}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="8" fill="${colors.loss}">η=${eta.toFixed(2)}</text>`;
+    }
+  }
+
+  // Detectors
+  for (let i = 0; i < M; i++) {
+    const y = yOff + i * rowH;
+    s += `<rect x="554" y="${y-11}" width="36" height="22" rx="3" fill="rgba(229,62,62,0.12)" stroke="${colors.det}" stroke-width="0.8"/>`;
+    s += `<text x="572" y="${y+4}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9" fill="${colors.det}">D${i+1}</text>`;
+  }
+
+  svg.innerHTML = s;
+}
+
+// ─── Wigner-like phase-space ellipses ─────────────────────────────────────────
+function drawWigner() {
+  const { M, r, phi, eta } = getParams();
+  const grid = document.getElementById('wigner-grid');
+  grid.innerHTML = '';
+
+  for (let i = 0; i < M; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'wigner-cell';
+    const canvas = document.createElement('canvas');
+    canvas.width = 72; canvas.height = 72;
+    const ctx = canvas.getContext('2d');
+    const cx = 36, cy = 36, size = 28;
+
+    ctx.clearRect(0, 0, 72, 72);
+
+    // Background
+    ctx.fillStyle = '#0c1220';
+    ctx.fillRect(0, 0, 72, 72);
+
+    // Grid lines
+    ctx.strokeStyle = 'rgba(45,55,72,0.8)';
+    ctx.lineWidth = 0.5;
+    ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(72, cy); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, 72); ctx.stroke();
+
+    // Effective squeezing considering loss
+    const effR = r * Math.sqrt(eta);
+    const ax = size * Math.exp(-effR);   // squeezed axis
+    const ay = size * Math.exp(effR);    // anti-squeezed axis
+
+    // Draw Wigner ellipse
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(phi + Math.PI / 2);
+
+    // Outer glow
+    const nbar = sinh(r) * sinh(r) * eta;
+    const alpha = Math.min(0.6, 0.1 + nbar * 0.15);
+    ctx.strokeStyle = `rgba(99,179,237,${alpha})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, ax, ay, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Fill
+    const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(ax, ay));
+    grad.addColorStop(0, `rgba(99,179,237,${Math.min(0.35, alpha * 0.7)})`);
+    grad.addColorStop(1, 'rgba(99,179,237,0)');
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.restore();
+
+    // Label
+    const label = document.createElement('div');
+    label.className = 'wigner-label';
+    label.textContent = `m${i+1}`;
+    cell.appendChild(canvas);
+    cell.appendChild(label);
+    grid.appendChild(cell);
+  }
+}
+
+// ─── Mode display ─────────────────────────────────────────────────────────────
+function chipClass(n) {
+  if (n === 0) return 'chip-0';
+  if (n === 1) return 'chip-1';
+  if (n === 2) return 'chip-2';
+  if (n === 3) return 'chip-3';
+  return 'chip-4p';
+}
+
+function updateModeDisplay(modes) {
+  const el = document.getElementById('mode-display');
+  if (!modes) {
+    el.innerHTML = '<span style="font-family:var(--font-mono);font-size:11px;color:var(--text3)">// Awaiting sample...</span>';
+    return;
+  }
+  el.innerHTML = modes.map((n, i) =>
+    `<span class="mode-chip ${chipClass(n)}">m${i+1}:${n}</span>`
+  ).join('');
+}
+
+// ─── Terminal info ─────────────────────────────────────────────────────────────
+function updateTerminal(modes) {
+  if (!modes) return;
+  const total = modes.reduce((a,b) => a+b, 0);
+  const bunching = modes.filter(n => n > 1);
+  const { r, eta } = getParams();
+  const nbarTheo = sinh(r) * sinh(r);
+  const el = document.getElementById('info-terminal');
+
+  let msg = `<span class="hl">n_total = ${total}</span> photons detected across ${modes.length} modes. `;
+  if (bunching.length > 0) {
+    msg += `<span class="hl3">${bunching.length} bunching collision${bunching.length>1?'s':''}</span> observed — quantum interference signature. `;
+  } else {
+    msg += `<span class="dim">No bunching</span> in this shot. `;
+  }
+  msg += `<span class="hl2">⟨n̂⟩_theory = ${(nbarTheo * eta).toFixed(3)}</span> per mode. `;
+  if (totalSamples > 10) {
+    const bunchedCount = Object.keys(histData).filter(k => k.split(',').some(v => parseInt(v)>1)).length;
+    const bRate = (bunchedCount / Object.keys(histData).length * 100).toFixed(0);
+    msg += `Bunching rate: <span class="hl3">${bRate}%</span> of unique patterns.`;
+  }
+  el.innerHTML = msg;
+}
+
+// ─── Histograms ───────────────────────────────────────────────────────────────
+function buildHistChart() {
+  const ctx = document.getElementById('hist-canvas').getContext('2d');
+  if (histChart) histChart.destroy();
+
+  const keys = Object.keys(histData).sort((a,b) => histData[b]-histData[a]).slice(0, 30);
+  const vals = keys.map(k => histData[k]);
+  const maxVal = Math.max(...vals, 1);
+
+  const barColors = keys.map(k => {
+    const maxN = Math.max(...k.split(',').map(Number));
+    if (maxN >= 4) return 'rgba(229,62,62,0.75)';
+    if (maxN === 3) return 'rgba(237,137,54,0.75)';
+    if (maxN === 2) return 'rgba(72,187,120,0.75)';
+    if (maxN === 1) return 'rgba(99,179,237,0.75)';
+    return 'rgba(74,85,104,0.5)';
+  });
+
+  histChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: keys.length ? keys : ['—'],
+      datasets: [{
+        data: vals.length ? vals : [0],
+        backgroundColor: barColors,
+        borderRadius: 2,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: {
+        callbacks: {
+          title: i => '[' + i[0].label + ']',
+          label: i => `${i.raw} samples (${(i.raw/totalSamples*100).toFixed(1)}%)`
+        },
+        backgroundColor: '#0c1220',
+        borderColor: 'rgba(99,179,237,0.2)',
+        borderWidth: 1,
+        titleColor: '#63b3ed',
+        bodyColor: '#94a3b8',
+        titleFont: { family: 'JetBrains Mono', size: 11 },
+        bodyFont: { family: 'JetBrains Mono', size: 11 },
+      }},
+      scales: {
+        x: {
+          ticks: { font: { family: 'JetBrains Mono', size: 9 }, color: '#4a5568', maxRotation: 55, autoSkip: keys.length > 15 },
+          grid: { color: 'rgba(45,55,72,0.5)' },
+          border: { color: 'rgba(45,55,72,0.5)' }
+        },
+        y: {
+          ticks: { font: { family: 'JetBrains Mono', size: 10 }, color: '#4a5568' },
+          grid: { color: 'rgba(45,55,72,0.5)' },
+          border: { color: 'rgba(45,55,72,0.5)' }
+        }
+      }
+    }
+  });
+}
+
+function buildPNDChart() {
+  const ctx = document.getElementById('pnd-canvas').getContext('2d');
+  if (pndChart) pndChart.destroy();
+
+  const { r, eta, noise } = getParams();
+  const nbar = sinh(r) * sinh(r) * eta + noise;
+  const lambda = nbar > 0 ? nbar / (1 + nbar) : 0;
+
+  const ns = Array.from({length: 12}, (_, i) => i);
+  const probs = ns.map(n => Math.pow(lambda, n) * (1 - lambda));
+
+  pndChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ns.map(n => `n=${n}`),
+      datasets: [{
+        label: 'Pr(n)',
+        data: probs,
+        backgroundColor: ns.map(n => n === 0 ? 'rgba(74,85,104,0.5)' : n === 1 ? 'rgba(99,179,237,0.6)' : n <= 3 ? 'rgba(72,187,120,0.6)' : 'rgba(237,137,54,0.6)'),
+        borderRadius: 2,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: {
+        callbacks: { label: i => `Pr(n=${i.dataIndex}) = ${i.raw.toFixed(4)}` },
+        backgroundColor: '#0c1220',
+        borderColor: 'rgba(99,179,237,0.2)',
+        borderWidth: 1,
+        titleColor: '#63b3ed',
+        bodyColor: '#94a3b8',
+        titleFont: { family: 'JetBrains Mono', size: 11 },
+        bodyFont: { family: 'JetBrains Mono', size: 11 },
+      }},
+      scales: {
+        x: { ticks: { font: { family: 'JetBrains Mono', size: 10 }, color: '#4a5568' }, grid: { color: 'rgba(45,55,72,0.4)' }, border: { color: 'rgba(45,55,72,0.4)' } },
+        y: { ticks: { font: { family: 'JetBrains Mono', size: 10 }, color: '#4a5568' }, grid: { color: 'rgba(45,55,72,0.4)' }, border: { color: 'rgba(45,55,72,0.4)' } }
+      }
+    }
+  });
+}
+
+// ─── Stats ────────────────────────────────────────────────────────────────────
+function updateStats() {
+  const { M, r, eta } = getParams();
+  const nbar = (sinh(r) * sinh(r) * eta * M).toFixed(3);
+  document.getElementById('s-modes').textContent = M;
+  document.getElementById('s-photons').textContent = nbar;
+  document.getElementById('s-samples').textContent = totalSamples;
+  document.getElementById('s-patterns').textContent = Object.keys(histData).length;
+  const bunchedPat = Object.keys(histData).filter(k => k.split(',').some(v => parseInt(v)>1)).length;
+  const total = Object.keys(histData).length;
+  document.getElementById('s-bunching').textContent = total > 0 ? (bunchedPat/total*100).toFixed(0)+'%' : '—';
+}
+
+function updateLabels() {
+  const p = getParams();
+  document.getElementById('lbl-modes').textContent = p.M;
+  document.getElementById('lbl-squeeze').textContent = p.r.toFixed(2);
+  document.getElementById('lbl-phi').textContent = p.phi.toFixed(2);
+  document.getElementById('lbl-theta').textContent = p.theta.toFixed(2);
+  document.getElementById('lbl-phase').textContent = p.phase.toFixed(2);
+  document.getElementById('lbl-loss').textContent = p.eta.toFixed(2);
+  document.getElementById('lbl-noise').textContent = p.noise.toFixed(2);
+}
+
+// ─── Main sample ──────────────────────────────────────────────────────────────
+function sample(n) {
+  document.getElementById('sample-panel').classList.add('sampling');
+  let lastModes = null;
+  for (let i = 0; i < n; i++) {
+    const modes = doSample();
+    lastModes = modes;
+    totalSamples++;
+    const key = modes.join(',');
+    histData[key] = (histData[key] || 0) + 1;
+  }
+  updateModeDisplay(lastModes);
+  updateTerminal(lastModes);
+  updateStats();
+  buildHistChart();
+  setTimeout(() => document.getElementById('sample-panel').classList.remove('sampling'), 700);
+}
+
+function resetAll() {
+  histData = {}; totalSamples = 0;
+  updateModeDisplay(null);
+  updateStats();
+  buildHistChart();
+  document.getElementById('info-terminal').textContent = 'History cleared. Adjust parameters and sample again.';
+}
+
+function updateAll() {
+  updateLabels();
+  drawCircuit();
+  drawWigner();
+  buildPNDChart();
+  updateStats();
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+updateAll();
+buildHistChart();
+</script>
+</body>
+</html>
